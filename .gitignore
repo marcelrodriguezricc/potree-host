@@ -1,0 +1,8 @@
+# Only web-ready clouds are committed; raw scans stay local
+point-clouds/*
+!point-clouds/*.copc.laz
+!point-clouds/index.json
+
+.venv/
+__pycache__/
+.DS_Store

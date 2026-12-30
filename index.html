@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Point Clouds</title>
+	<style>
+		:root { color-scheme: light dark; }
+		body { font: 1rem/1.5 system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; }
+		li { margin: .5rem 0; }
+	</style>
+</head>
+<body>
+	<h1>Point Clouds</h1>
+	<ul id="clouds"></ul>
+	<p id="status">Loading…</p>
+
+	<script type="module">
+		const status = document.getElementById("status");
+		try {
+			const response = await fetch("point-clouds/index.json");
+			if (!response.ok) throw new Error(`HTTP ${response.status}`);
+			const clouds = await response.json();
+			for (const { file, title } of clouds) {
+				const link = document.createElement("a");
+				link.href = `viewer.html?cloud=${encodeURIComponent(file.replace(/\.copc\.laz$/, ""))}`;
+				link.textContent = title;
+				const item = document.createElement("li");
+				item.append(link);
+				document.getElementById("clouds").append(item);
+			}
+			status.textContent = clouds.length ? "" : "No point clouds yet.";
+		} catch (error) {
+			status.textContent = `Could not load the point cloud list (${error.message}).`;
+		}
+	</script>
+</body>
+</html>

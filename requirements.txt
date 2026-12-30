@@ -1,0 +1,6 @@
+# Local preview server. Potree needs HTTP range requests, which Python's
+# built-in http.server does not support.
+rangehttpserver==1.4.0
+
+# PDAL is also needed to convert clouds, but it is not pip-installable on its own:
+#   brew install pdal    or    conda install -c conda-forge pdal

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Point Cloud Viewer</title>
+	<link rel="stylesheet" href="lib/potree/potree.css">
+	<link rel="stylesheet" href="lib/jquery-ui/jquery-ui.min.css">
+	<link rel="stylesheet" href="lib/openlayers3/ol.css">
+	<link rel="stylesheet" href="lib/spectrum/spectrum.css">
+	<link rel="stylesheet" href="lib/jstree/themes/mixed/style.css">
+</head>
+<body>
+	<div class="potree_container" style="position: absolute; inset: 0;">
+		<div id="potree_render_area"></div>
+		<div id="potree_sidebar_container"></div>
+	</div>
+
+	<script src="lib/jquery/jquery-3.1.1.min.js"></script>
+	<script src="lib/spectrum/spectrum.js"></script>
+	<script src="lib/jquery-ui/jquery-ui.min.js"></script>
+	<script src="lib/other/BinaryHeap.js"></script>
+	<script src="lib/tween/tween.min.js"></script>
+	<script src="lib/d3/d3.min.js"></script>
+	<script src="lib/proj4/proj4.js"></script>
+	<script src="lib/openlayers3/ol.js"></script>
+	<script src="lib/i18next/i18next.js"></script>
+	<script src="lib/jstree/jstree.min.js"></script>
+	<script src="lib/copc/index.js"></script>
+	<script src="lib/potree/potree.js"></script>
+
+	<script type="module">
+		const viewer = window.viewer = new Potree.Viewer(document.getElementById("potree_render_area"));
+		viewer.setEDLEnabled(true);
+		viewer.setFOV(60);
+		viewer.setPointBudget(2_000_000);
+		viewer.setBackground("gradient");
+		viewer.loadSettingsFromURL();
+		viewer.loadGUI(() => viewer.setLanguage("en"));
+
+		// Only clouds listed in index.json can be opened
+		const name = new URLSearchParams(location.search).get("cloud");
+		try {
+			const response = await fetch("point-clouds/index.json");
+			if (!response.ok) throw new Error(`HTTP ${response.status}`);
+			const cloud = (await response.json()).find(({ file }) => file === `${name}.copc.laz`);
+			if (!cloud) throw new Error("unknown point cloud");
+			document.title = cloud.title;
+
+			const url = `point-clouds/${encodeURIComponent(cloud.file)}`;
+			const { pointcloud } = await Potree.loadPointCloud(url, cloud.title);
+			pointcloud.material.size = 1;
+			pointcloud.material.gradient = Potree.Gradients.VIRIDIS;
+
+			// Colour by this field on opening, if the cloud has it
+			const field = "Roughness _0_75_";
+			if (pointcloud.getAttribute(field)) {
+				pointcloud.material.activeAttributeName = field;
+				pointcloud.material.setRange(field, [-0.2, 0.2]);
+			}
+
+			pointcloud.material.pointSizeType = Potree.PointSizeType.ADAPTIVE;
+			viewer.scene.addPointCloud(pointcloud);
+			viewer.fitToScreen();
+		} catch (error) {
+			viewer.postError(`Could not open the point cloud: ${error.message}`);
+		}
+	</script>
+</body>
+</html>
