@@ -3,15 +3,11 @@
 
     python scripts/convert.py                  convert anything new in point-clouds/
     python scripts/convert.py path/to/scan.las convert (or reconvert) specific files
-    python scripts/convert.py --list scan.las  show the extra attributes in a file
-    python scripts/convert.py --keep "range,Roughness (0.75)" scan.las
 
-Standard attributes (position, colour, intensity, classification, ...) are always
-kept. Extra attributes are dropped unless named with --keep.
+All attributes in the source file are kept.
 """
 import argparse
 import json
-import re
 import shutil
 import subprocess
 import sys
@@ -23,51 +19,15 @@ SUFFIX = ".copc.laz"
 MAX_BYTES = 100 * 1024 * 1024  # GitHub rejects larger files
 
 
-TYPES = {"floating": "float", "signed": "int", "unsigned": "uint"}
-READ_EXTRAS = "--readers.las.use_eb_vlr=true"  # PDAL skips extra attributes otherwise
-
-
-def extra_attributes(src):
-    """Return {name: PDAL type} for the non-standard attributes in a file."""
-    def schema(*options):
-        cmd = ["pdal", "info", "--schema", *options, str(src)]
-        output = subprocess.run(cmd, check=True, stdout=subprocess.PIPE).stdout
-        return json.loads(output)["schema"]["dimensions"]
-
-    standard = {dim["name"] for dim in schema("--readers.las.use_eb_vlr=false")}
-    return {
-        dim["name"]: f"{TYPES[dim['type']]}{dim['size'] * 8}"
-        for dim in schema(READ_EXTRAS) if dim["name"] not in standard
-    }
-
-
-def select(src, keep):
-    """Match requested names to a file's extra attributes, ignoring case and punctuation."""
-    def simplify(name):
-        return re.sub(r"[\W_]+", " ", name).strip().lower()
-
-    available = extra_attributes(src)
-    if [simplify(name) for name in keep] == ["all"]:
-        return available
-    lookup = {simplify(name): name for name in available}
-    missing = [name for name in keep if simplify(name) not in lookup]
-    if missing:
-        sys.exit(f"{src.name} has no extra attribute: {', '.join(missing)}\n"
-                 f"Available: {', '.join(available) or 'none'}")
-    names = [lookup[simplify(name)] for name in keep]
-    return {name: available[name] for name in names}
-
-
-def convert(src, extras):
+def convert(src):
     dst = CLOUDS / (src.stem + SUFFIX)
     tmp = CLOUDS / f"{src.stem}.tmp{SUFFIX}"
     cmd = ["pdal", "translate", str(src), str(tmp)]
     for axis in "xyz":
         cmd += [f"--writers.copc.scale_{axis}=0.001", f"--writers.copc.offset_{axis}=auto"]
-    if extras:
-        dims = ",".join(f"{name}={kind}" for name, kind in extras.items())
-        cmd += [READ_EXTRAS, f"--writers.copc.extra_dims={dims}"]
-    print(f"{src.name} -> {dst.name}" + (f" (keeping {', '.join(extras)})" if extras else ""))
+    # PDAL ignores extra attributes unless told to read and write them
+    cmd += ["--readers.las.use_eb_vlr=true", "--writers.copc.extra_dims=all"]
+    print(f"{src.name} -> {dst.name}")
     try:
         subprocess.run(cmd, check=True)
         tmp.replace(dst)
@@ -93,8 +53,6 @@ def update_index():
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("files", nargs="*", type=Path, help="LAS/LAZ files (default: new ones in point-clouds/)")
-    parser.add_argument("--keep", metavar="NAMES", default="", help='comma-separated extra attributes to keep, or "all"')
-    parser.add_argument("--list", action="store_true", help="list extra attributes without converting")
     args = parser.parse_args()
 
     sources = args.files or [
@@ -108,16 +66,10 @@ def main():
             sys.exit(f"Not a raw LAS/LAZ file: {src}")
     if sources and not shutil.which("pdal"):
         sys.exit("PDAL not found. Install it with: brew install pdal")
-    if args.list:
-        for src in sources:
-            print(f"{src.name}: {', '.join(extra_attributes(src)) or 'no extra attributes'}")
-        return
-    keep = [name.strip() for name in args.keep.split(",") if name.strip()]
-    selected = [select(src, keep) if keep else {} for src in sources]  # check all before converting
     if not sources:
         print("Nothing new to convert (name a file to reconvert it)")
-    for src, extras in zip(sources, selected):
-        convert(src, extras)
+    for src in sources:
+        convert(src)
     update_index()
 
 

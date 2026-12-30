@@ -9,6 +9,13 @@
 	<link rel="stylesheet" href="lib/openlayers3/ol.css">
 	<link rel="stylesheet" href="lib/spectrum/spectrum.css">
 	<link rel="stylesheet" href="lib/jstree/themes/mixed/style.css">
+	<style>
+		/* Sidebar parts this site doesn't need; delete a line to bring one back */
+		#potree_languages,
+		#menu_filters, #menu_filters + div,
+		#menu_about, #menu_about + div,
+		#scene_export { display: none !important; }
+	</style>
 </head>
 <body>
 	<div class="potree_container" style="position: absolute; inset: 0;">
@@ -36,7 +43,39 @@
 		viewer.setPointBudget(2_000_000);
 		viewer.setBackground("gradient");
 		viewer.loadSettingsFromURL();
-		viewer.loadGUI(() => viewer.setLanguage("en"));
+		const guiLoaded = new Promise(resolve => viewer.loadGUI(resolve));
+
+		// Attribute menu entries to leave out; delete a name to bring it back
+		const hiddenAttributes = [
+			"rgba", "NormalX", "NormalY", "NormalZ",
+			"classification", "gps-time", "returnNumber", "return number", "number of returns", "source id",
+			"color", "matcap", "indices", "level of detail", "composite",
+		];
+
+		// "Roughness _0_75_" -> "Roughness (0.75)", "intensity gradient" -> "Intensity Gradient"
+		const attributeLabel = name => name
+			.replace(/_(\d+)_(\d+)_/g, "($1.$2)")
+			.replace(/_/g, " ").replace(/\s+/g, " ").trim()
+			.replace(/(^|\s)[a-z]/g, letter => letter.toUpperCase());
+
+		// Potree rebuilds the menu each time a cloud is selected, so tidy it every time
+		function tidyAttributeMenu(pointcloud) {
+			new MutationObserver(() => {
+				const options = $("#optMaterial option:not([value])"); // not tidied yet
+				if (!options.length) return;
+				options.each((i, option) => {
+					const name = option.textContent;
+					// The attribute in use must stay listed
+					if (hiddenAttributes.includes(name) && name !== pointcloud.material.activeAttributeName) {
+						option.remove();
+					} else {
+						option.value = name; // Potree's own name; only the label changes
+						option.textContent = attributeLabel(name);
+					}
+				});
+				$("#optMaterial").selectmenu("refresh");
+			}).observe(document.getElementById("scene_object_properties"), { childList: true, subtree: true });
+		}
 
 		// Only clouds listed in index.json can be opened
 		const name = new URLSearchParams(location.search).get("cloud");
@@ -49,6 +88,7 @@
 
 			const url = `point-clouds/${encodeURIComponent(cloud.file)}`;
 			const { pointcloud } = await Potree.loadPointCloud(url, cloud.title);
+			pointcloud.name = cloud.title; // label to click in the sidebar's Scene list
 			pointcloud.material.size = 1;
 			pointcloud.material.gradient = Potree.Gradients.VIRIDIS;
 
@@ -62,6 +102,24 @@
 			pointcloud.material.pointSizeType = Potree.PointSizeType.ADAPTIVE;
 			viewer.scene.addPointCloud(pointcloud);
 			viewer.fitToScreen();
+
+			// Open the sidebar with the cloud selected, so its Attribute menu is visible
+			await guiLoaded;
+			tidyAttributeMenu(pointcloud);
+			viewer.setLanguage("en");
+			viewer.toggleSidebar();
+			$("#menu_scene").next().show();
+			const tree = $("#jstree_scene").jstree(true);
+			const node = tree.get_json("#", { flat: true }).find(({ id }) => tree.get_node(id).data === pointcloud);
+			// The range slider takes its limits from loaded points, so wait (up to 10 s) for loading to settle
+			for (let i = 0, last = 0, steady = 0; i < 40 && steady < 4; i++) {
+				await new Promise(resolve => setTimeout(resolve, 250));
+				const count = pointcloud.visibleNodes.length;
+				steady = count > 0 && count === last ? steady + 1 : 0;
+				last = count;
+			}
+			if (node) tree.select_node(node.id);
+			document.getElementById("optMaterial-button")?.scrollIntoView({ block: "center" });
 		} catch (error) {
 			viewer.postError(`Could not open the point cloud: ${error.message}`);
 		}

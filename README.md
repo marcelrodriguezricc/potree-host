@@ -38,20 +38,13 @@ To remove a cloud, delete its `.copc.laz` file (and the raw file, or it will be 
 
 Coordinates are stored to 1 mm.
 
-### Choose which attributes to keep
-
-Standard attributes (position, colour, intensity, classification and so on) are always kept. Extra attributes are dropped to save space unless you name them:
-
-```sh
-python scripts/convert.py --list point-clouds/scan.las
-python scripts/convert.py --keep "range,Roughness (0.75)" point-clouds/scan.las
-```
-
-Use `--keep all` to keep everything. Case and punctuation in names don't matter. The choice isn't remembered, so repeat `--keep` when reconverting.
+All attributes in the source file are kept, and each one adds to the file size. Remove any you don't need before converting, for example in CloudCompare.
 
 ## Colour by an attribute
 
-In the viewer, open the sidebar, go to **Scene** and click the cloud. Under its properties, pick an **Attribute**, then drag the range slider to set which values the gradient covers. Viridis is the default gradient; others are listed below the slider. Points with no value are grey.
+The viewer opens with the cloud's properties showing in the sidebar. Pick an **Attribute**, then drag the range slider to set which values the gradient covers. Viridis is the default gradient; others are listed below the slider. Points with no value are grey.
+
+If the properties aren't showing, click the cloud's name under **Scene**. Sidebar sections and attributes this site doesn't need are hidden near the top of `viewer.html` and in its `hiddenAttributes` list.
 
 ## Publish
 

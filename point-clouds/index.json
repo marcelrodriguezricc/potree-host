@@ -1,6 +1,26 @@
 [
   {
     "file": "group_1.copc.laz",
-    "title": "group 1"
+    "title": "Group 1 (Casts 1 - 5)"
+  },
+  {
+    "file": "group_2.copc.laz",
+    "title": "Group 2 (Casts 6 - 10)"
+  },
+  {
+    "file": "group_3.copc.laz",
+    "title": "Group 3 (Casts 11 - 17)"
+  },
+  {
+    "file": "group_4.copc.laz",
+    "title": "Group 4 (Casts 18 - 13)"
+  },
+  {
+    "file": "merged_123.copc.laz",
+    "title": "All Casts Merged"
+  },
+  {
+    "file": "merged_123_smoothed.copc.laz",
+    "title": "All Casts Merged (Laplacian Smoothing)"
   }
 ]
