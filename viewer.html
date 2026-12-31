@@ -45,6 +45,15 @@
 		viewer.loadSettingsFromURL();
 		const guiLoaded = new Promise(resolve => viewer.loadGUI(resolve));
 
+		// Extra gradient, added to the ones Potree lists under the range slider
+		const Color = Potree.Gradients.VIRIDIS[0][1].constructor; // Potree doesn't export its Color class
+		Potree.Gradients.BLUE_GREEN_YELLOW_RED = [
+			[0, new Color(0, 0, 1)],
+			[1 / 3, new Color(0, 1, 0)],
+			[2 / 3, new Color(1, 1, 0)],
+			[1, new Color(1, 0, 0)],
+		];
+
 		// Attribute menu entries to leave out; delete a name to bring it back
 		const hiddenAttributes = [
 			"rgba", "NormalX", "NormalY", "NormalZ",
@@ -90,13 +99,14 @@
 			const { pointcloud } = await Potree.loadPointCloud(url, cloud.title);
 			pointcloud.name = cloud.title; // label to click in the sidebar's Scene list
 			pointcloud.material.size = 1;
-			pointcloud.material.gradient = Potree.Gradients.VIRIDIS;
+			pointcloud.material.gradient = Potree.Gradients.BLUE_GREEN_YELLOW_RED;
 
 			// Colour by this field on opening, if the cloud has it
 			const field = "Roughness _0_75_";
+			const fieldRange = [-0.6, 0.6];
 			if (pointcloud.getAttribute(field)) {
 				pointcloud.material.activeAttributeName = field;
-				pointcloud.material.setRange(field, [-0.2, 0.2]);
+				pointcloud.material.setRange(field, [...fieldRange]);
 			}
 
 			pointcloud.material.pointSizeType = Potree.PointSizeType.ADAPTIVE;
@@ -117,6 +127,12 @@
 				const count = pointcloud.visibleNodes.length;
 				steady = count > 0 && count === last ? steady + 1 : 0;
 				last = count;
+			}
+			// Let the slider reach the whole default range, even if the cloud's values don't
+			const limits = pointcloud.getAttribute(field)?.range;
+			if (limits) {
+				limits[0] = Math.min(limits[0], fieldRange[0]);
+				limits[1] = Math.max(limits[1], fieldRange[1]);
 			}
 			if (node) tree.select_node(node.id);
 			document.getElementById("optMaterial-button")?.scrollIntoView({ block: "center" });

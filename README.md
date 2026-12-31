@@ -42,7 +42,7 @@ All attributes in the source file are kept, and each one adds to the file size. 
 
 ## Colour by an attribute
 
-The viewer opens with the cloud's properties showing in the sidebar. Pick an **Attribute**, then drag the range slider to set which values the gradient covers. Viridis is the default gradient; others are listed below the slider. Points with no value are grey.
+The viewer opens with the cloud's properties showing in the sidebar. Pick an **Attribute**, then drag the range slider to set which values the gradient covers. Roughness opens with a range of -0.6 to 0.6. Blue-green-yellow-red is the default gradient; others are listed below the slider. Points with no value are grey.
 
 If the properties aren't showing, click the cloud's name under **Scene**. Sidebar sections and attributes this site doesn't need are hidden near the top of `viewer.html` and in its `hiddenAttributes` list.
 
